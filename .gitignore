@@ -1,0 +1,15 @@
+# downloaded recordings and anything built from them
+data/
+
+# settings and secrets
+*.env
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# dbt
+target/
+logs/
+.user.yml

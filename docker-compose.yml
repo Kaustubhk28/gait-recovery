@@ -1,0 +1,29 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gait
+      POSTGRES_DB: gait
+      POSTGRES_PASSWORD: local-only        # no port is opened, so only the pipeline can connect
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gait -d gait"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  pipeline:
+    build: .
+    profiles: ["run"]
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://gait:local-only@database:5432/gait
+    volumes:
+      - ./data/raw:/app/data/raw
+      - ./dashboard:/app/dashboard
+
+volumes:
+  database:

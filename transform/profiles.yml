@@ -1,0 +1,14 @@
+# Filled in from DATABASE_URL by gait_recovery/transform.py.
+gait_recovery:
+  target: postgres
+  outputs:
+    postgres:
+      type: postgres
+      host: "{{ env_var('GAIT_DB_HOST') }}"
+      port: "{{ env_var('GAIT_DB_PORT', '5432') | int }}"
+      user: "{{ env_var('GAIT_DB_USER') }}"
+      password: "{{ env_var('DBT_ENV_SECRET_GAIT_PASSWORD') }}"
+      dbname: "{{ env_var('GAIT_DB_NAME') }}"
+      sslmode: "{{ env_var('GAIT_DB_SSLMODE', 'prefer') }}"
+      schema: gait_results
+      threads: 4

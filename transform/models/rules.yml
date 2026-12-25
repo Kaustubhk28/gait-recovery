@@ -1,0 +1,114 @@
+# Each rule, checked on a few rows where the answer is obvious.
+unit_tests:
+  - name: only_fair_visits_are_kept
+    description: >
+      1 is simple. 2 wore other shoes once, 3 came back for a new stay, 4 was measured twice in a day,
+      5 has an unrecorded insole once. 6 has both sides injured, 7 has no agreed side and 8 is healthy.
+    model: fair_visit
+    given:
+      - input: source('gait', 'person')
+        rows:
+          - {person_id: 1, injury: knee, injured_side: left}
+          - {person_id: 2, injury: hip, injured_side: right}
+          - {person_id: 3, injury: ankle, injured_side: left}
+          - {person_id: 4, injury: heel, injured_side: right}
+          - {person_id: 5, injury: knee, injured_side: right}
+          - {person_id: 6, injury: knee, injured_side: both}
+          - {person_id: 7, injury: knee, injured_side: null}
+          - {person_id: 8, injury: healthy, injured_side: null}
+      - input: source('gait', 'visit')
+        rows:
+          - {visit_id: 11, person_id: 1, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 12, person_id: 1, visit_date: 2015-01-08, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 13, person_id: 1, visit_date: 2015-01-20, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 21, person_id: 2, visit_date: 2015-01-01, shoes: orthopedic, insole: 'no', readmission: 0}
+          - {visit_id: 22, person_id: 2, visit_date: 2015-01-08, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 23, person_id: 2, visit_date: 2015-01-15, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 31, person_id: 3, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 32, person_id: 3, visit_date: 2016-01-01, shoes: normal, insole: 'no', readmission: 1}
+          - {visit_id: 41, person_id: 4, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 42, person_id: 4, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 51, person_id: 5, visit_date: 2015-01-01, shoes: normal, insole: 'yes', readmission: 0}
+          - {visit_id: 52, person_id: 5, visit_date: 2015-01-08, shoes: normal, insole: unknown, readmission: 0}
+          - {visit_id: 53, person_id: 5, visit_date: 2015-01-15, shoes: normal, insole: 'yes', readmission: 0}
+          - {visit_id: 61, person_id: 6, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 71, person_id: 7, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+          - {visit_id: 81, person_id: 8, visit_date: 2015-01-01, shoes: normal, insole: 'no', readmission: 0}
+    expect:
+      rows:
+        - {person_id: 1, visit_id: 11, visit_number: 1, visits: 3, day: 0, days_since_last: null}
+        - {person_id: 1, visit_id: 12, visit_number: 2, visits: 3, day: 7, days_since_last: 7}
+        - {person_id: 1, visit_id: 13, visit_number: 3, visits: 3, day: 19, days_since_last: 12}
+        - {person_id: 2, visit_id: 22, visit_number: 1, visits: 2, day: 0, days_since_last: null}
+        - {person_id: 2, visit_id: 23, visit_number: 2, visits: 2, day: 7, days_since_last: 7}
+        - {person_id: 3, visit_id: 31, visit_number: 1, visits: 1, day: 0, days_since_last: null}
+        - {person_id: 4, visit_id: 41, visit_number: 1, visits: 1, day: 0, days_since_last: null}
+        - {person_id: 5, visit_id: 51, visit_number: 1, visits: 2, day: 0, days_since_last: null}
+        - {person_id: 5, visit_id: 53, visit_number: 2, visits: 2, day: 14, days_since_last: 14}
+
+  - name: weekly_changes_start_at_the_third_visit_and_skip_long_gaps
+    model: weekly_change
+    given:
+      - input: ref('fair_visit')
+        rows:
+          - {person_id: 1, visit_id: 1, visit_number: 1, days_since_last: null}
+          - {person_id: 1, visit_id: 2, visit_number: 2, days_since_last: 7}
+          - {person_id: 1, visit_id: 3, visit_number: 3, days_since_last: 8}
+          - {person_id: 1, visit_id: 4, visit_number: 4, days_since_last: 9}
+          - {person_id: 1, visit_id: 5, visit_number: 5, days_since_last: 1}
+      - input: source('gait', 'score')
+        rows:
+          - {visit_id: 1, measure: pattern, value: 1}
+          - {visit_id: 2, measure: pattern, value: 1}
+          - {visit_id: 3, measure: pattern, value: 1}
+          - {visit_id: 4, measure: pattern, value: 2}
+          - {visit_id: 5, measure: pattern, value: 2}
+    expect:
+      rows:
+        - {person_id: 1, visit_number: 3, change: 0}
+        - {person_id: 1, visit_number: 5, change: 0}
+
+  - name: a_change_is_clear_only_past_the_limit
+    description: The limit is 0.5 on a log scale, so falling to 0.6 times the first value is just past it, and 0.61 times is not.
+    model: progress
+    given:
+      - input: source('gait', 'person')
+        rows:
+          - {person_id: 1, injury: knee}
+          - {person_id: 2, injury: knee}
+          - {person_id: 3, injury: knee}
+          - {person_id: 4, injury: knee}
+      - input: ref('change_limit')
+        rows:
+          - {measure: pattern, change_limit: 0.5}
+      - input: ref('fair_visit')
+        rows:
+          - {person_id: 1, visit_id: 11, visit_number: 1, visits: 3, day: 0}
+          - {person_id: 1, visit_id: 12, visit_number: 2, visits: 3, day: 7}
+          - {person_id: 1, visit_id: 13, visit_number: 3, visits: 3, day: 14}
+          - {person_id: 2, visit_id: 21, visit_number: 1, visits: 3, day: 0}
+          - {person_id: 2, visit_id: 22, visit_number: 2, visits: 3, day: 7}
+          - {person_id: 2, visit_id: 23, visit_number: 3, visits: 3, day: 14}
+          - {person_id: 3, visit_id: 31, visit_number: 1, visits: 3, day: 0}
+          - {person_id: 3, visit_id: 32, visit_number: 2, visits: 3, day: 7}
+          - {person_id: 3, visit_id: 33, visit_number: 3, visits: 3, day: 14}
+          - {person_id: 4, visit_id: 41, visit_number: 1, visits: 2, day: 0}
+          - {person_id: 4, visit_id: 42, visit_number: 2, visits: 2, day: 7}
+      - input: source('gait', 'score')
+        rows:
+          - {visit_id: 11, measure: pattern, value: 1}
+          - {visit_id: 12, measure: pattern, value: 9}
+          - {visit_id: 13, measure: pattern, value: 0.6}
+          - {visit_id: 21, measure: pattern, value: 1}
+          - {visit_id: 22, measure: pattern, value: 0.1}
+          - {visit_id: 23, measure: pattern, value: 0.61}
+          - {visit_id: 31, measure: pattern, value: 0.6}
+          - {visit_id: 32, measure: pattern, value: 0.6}
+          - {visit_id: 33, measure: pattern, value: 1}
+          - {visit_id: 41, measure: pattern, value: 1}
+          - {visit_id: 42, measure: pattern, value: 0.1}
+    expect:
+      rows:
+        - {person_id: 1, visits: 3, days: 14, verdict: better}
+        - {person_id: 2, visits: 3, days: 14, verdict: no clear change}
+        - {person_id: 3, visits: 3, days: 14, verdict: worse}

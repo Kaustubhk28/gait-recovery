@@ -1,0 +1,53 @@
+sources:
+  - name: gait
+    schema: gait
+    description: Checked recordings and scores, saved by the Python part of the pipeline.
+    tables:
+      - name: person
+        description: One row per person, with their injury and injured side.
+      - name: visit
+        description: One row per visit, with shoes, insole and how long each foot was on the ground.
+      - name: score
+        description: Four measures for every visit. In all of them, lower is better.
+
+models:
+  - name: fair_visit
+    description: Visits that can fairly be compared with each other, numbered in order for each patient.
+    columns:
+      - name: visit_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: "source('gait', 'visit')", field: visit_id}
+      - name: person_id
+        data_tests: [not_null]
+  - name: weekly_change
+    description: How much each measure moved between two visits about a week apart. This is what "normal variation" means here.
+    columns:
+      - name: change
+        data_tests: [not_null]
+  - name: change_limit
+    description: How big a change has to be, for each measure, before it counts as clear.
+    columns:
+      - name: measure
+        data_tests:
+          - unique
+          - accepted_values:
+              arguments: {values: [contact_ms, left_right, pattern_any_pace, pattern]}
+  - name: progress
+    description: The verdict for every patient and measure, from first visit to last.
+    columns:
+      - name: verdict
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [better, no clear change, worse]}
+      - name: injury
+        data_tests:
+          - accepted_values:
+              arguments: {values: [hip, knee, ankle, heel]}
+  - name: progress_summary
+    description: Verdicts counted by injury and measure.
+  - name: pace_effect
+    description: The headline. How many patients stop looking better once pace is matched.

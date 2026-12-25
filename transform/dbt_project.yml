@@ -1,0 +1,11 @@
+name: gait_recovery
+version: "1.0.0"
+profile: gait_recovery
+model-paths: [models]
+test-paths: [tests]
+flags:
+  send_anonymous_usage_stats: false
+models:
+  gait_recovery:
+    +materialized: table
+    +post-hook: "{{ 'analyze ' ~ this if model.config.materialized == 'table' else 'select 1' }}"

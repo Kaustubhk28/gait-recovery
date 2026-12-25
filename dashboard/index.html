@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is this patient really getting better?</title>
+<meta name="description" content="Real force plate recordings of rehabilitation patients, compared with healthy people walking at the same pace.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 28C5 4 10 4 13 9s5 5 7 0 8-6 10 19' fill='none' stroke='%23257de0' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Is this patient really getting better?</h1>
+  <p class="lead">A force plate measures how hard each foot presses on the ground. This page compares the first and last visits of
+    <span data-fill="patients"></span> real rehabilitation patients, and only calls a change clear when it is bigger than normal week-to-week variation.</p>
+</header>
+
+<main>
+  <noscript><p>This page needs JavaScript to draw its charts.</p></noscript>
+
+  <section aria-labelledby="finding">
+    <h2 id="finding">Walking faster can look like recovery</h2>
+    <p>Most patients walk faster by their last visit, and faster steps press harder on the ground whether or not the injury has healed.
+      Switch the comparison and watch who still looks better.</p>
+    <fieldset class="switch">
+      <legend>Compare each patient with healthy people walking at</legend>
+      <label><input type="radio" name="compare" value="2" checked><span>their own usual pace</span></label>
+      <label><input type="radio" name="compare" value="3"><span>the patient's pace</span></label>
+    </fieldset>
+    <p class="result" id="result" aria-live="polite"></p>
+
+    <div class="pair">
+      <figure id="everyone">
+        <figcaption><h3>Every patient, first visit to last</h3></figcaption>
+        <p class="note" id="count" aria-live="polite"></p>
+        <ul class="legend"><li class="better">Clearly better</li><li class="same">No clear change</li><li class="worse">Clearly worse</li></ul>
+        <div class="filters">
+          <label>Injury <select id="injury"></select></label>
+          <label>Show <select id="group"></select></label>
+        </div>
+        <div class="chart" id="scatter"></div>
+        <details id="as-table"><summary>See these patients as a table</summary><div class="scroll"></div></details>
+      </figure>
+
+      <figure id="patient">
+        <figcaption><h3 id="who" aria-live="polite"></h3>
+          <div class="step-through"><button type="button" id="previous">Previous</button><button type="button" id="next">Next</button></div></figcaption>
+        <p class="note" id="about"></p>
+        <ul class="legend"><li class="injured">Injured leg</li><li class="other">Other leg</li><li class="band">Healthy people</li></ul>
+        <div class="steps" id="steps"></div>
+        <table class="measures" id="measures"></table>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="results">
+    <h2 id="results">Four ways to judge the same patients</h2>
+    <p>Each bar is the same group of patients. Only the way of measuring them changes.</p>
+    <div class="filters"><label>Injury <select id="bar-injury"></select></label></div>
+    <ul class="legend"><li class="better">Clearly better</li><li class="same">No clear change</li><li class="worse">Clearly worse</li></ul>
+    <div id="bars"></div>
+  </section>
+
+  <section aria-labelledby="learning">
+    <h2 id="learning">Machine learning makes the same mistake</h2>
+    <p>A model was trained to tell injured patients from healthy people, then tested on people it had never seen. It looks excellent: it ranks a patient above a healthy person <span id="auc"></span> of the time.
+      But when the same healthy people walk slowly, it calls most of them injured. It had partly learned to spot slow walking.</p>
+    <h3>Healthy people wrongly called injured</h3>
+    <div class="models" id="models"></div>
+    <p class="note" id="model-note"></p>
+  </section>
+
+  <section aria-labelledby="how" class="words">
+    <h2 id="how">How it works</h2>
+    <ol>
+      <li><strong>Learn what healthy looks like at any pace.</strong> <span data-fill="healthy"></span> healthy people were recorded walking slowly, at their own pace and fast. From them, the program works out the normal force at every moment of a step for any pace in that range. Tested on healthy people it had not seen, the grey band held 94% of their readings.</li>
+      <li><strong>Compare like with like.</strong> Only visits in the patient's usual shoes and insole count, from their first stay, with one visit a day and at least three visits.</li>
+      <li><strong>Decide what counts as a clear change.</strong> Measures move a little from week to week. A change is clear only if it is bigger than 95 in 100 of those weekly movements, taken from <span data-fill="pairs"></span> pairs of visits about a week apart.</li>
+    </ol>
+    <h3>What this can't tell you</h3>
+    <ul>
+      <li>It says whether walking changed, not why. The recordings don't include treatment or how patients felt.</li>
+      <li>Patients do recover a little in a week, so the limits are strict. Some real improvements will be marked as no clear change.</li>
+      <li>The healthy group is small and younger than the patients (half are 32 or under, against 43), and it isn't matched by sex.</li>
+      <li>The patients and healthy people also differ in age, and all patients come from one clinic, so the models are a test of an idea and not a way to diagnose anyone.</li>
+      <li>This is walking, not jump or strength testing, and it isn't medical advice.</li>
+    </ul>
+    <h3>What was checked in the data</h3>
+    <div class="scroll"><table id="checks"></table></div>
+  </section>
+</main>
+
+<footer>
+  <p>Recordings: <a href="https://doi.org/10.6084/m9.figshare.c.4788012.v1">GaitRec</a> by Horsak and others, public domain (CC0), described in <a href="https://doi.org/10.1038/s41597-020-0481-z">Scientific Data, 2020</a>.
+    They were collected at an Austrian rehabilitation centre and carry no names. This page also leaves out dates, ages, weights and sexes.</p>
+</footer>
+<div id="tip" role="status" hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
