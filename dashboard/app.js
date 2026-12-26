@@ -161,6 +161,8 @@ function updatePatient(list) {
   const p = now.patient, days = p.days[p.days.length - 1];
   $("who").textContent = `Patient ${p.id}: ${p.injury} injury, ${p.side} side`;
   $("about").textContent = `${p.scores.length} visits over ${days} days`;
+  $("is-normal").textContent = { "11": "Inside the normal range at both visits.", "01": "Outside the normal range at first, inside it by the last visit.",
+    "10": "Inside the normal range at first, outside it at the last visit.", "00": "Outside the normal range at both visits." }[p.normal.join("")];
   $("steps").replaceChildren(stepChart("First visit", p.first, first(p, PACE), p.barefoot, true), stepChart(`Last visit, day ${days}`, p.last, last(p, PACE), p.barefoot, false));
   $("measures").replaceChildren(
     el("thead", {}, el("tr", {}, ...["Measure", "First to last"].map(t => el("th", { scope: "col" }, t)), el("th", { scope: "col", class: "trend" }, "Every visit"), el("th", { scope: "col" }, "Result"))),
@@ -173,6 +175,19 @@ function move(by) {
   const list = shown(), at = list.indexOf(now.patient);
   now.patient = at < 0 ? list[by > 0 ? 0 : list.length - 1] : list[(at + by + list.length) % list.length];
   update();
+}
+
+// ---- the results in short, worked out from the same numbers as the charts
+const results = (id, rows) => $(id).replaceChildren(...rows.map(([found, because]) => el("li", {}, el("h3", {}, found), el("p", {}, because))));
+function walkingResults() {
+  const [, , patients, better, , worse] = D.summary.find(r => r[0] === "all" && r[1] === "pattern"), looked = D.patients.filter(p => p.verdicts[IGNORING] === "b");
+  const dropped = looked.filter(p => p.verdicts[SAME] !== "b").length, [, , before, after, , reached] = D.normal.find(r => r[0] === "all"), [, , second] = D.healthyCheck;
+  results("walking-results", [
+    [`${share(better, patients)} of patients clearly got better`, `${number(better)} of ${number(patients)} improved by more than normal week-to-week variation, and ${number(worse)} got clearly worse. For the rest, the change was too small to be sure.`],
+    ["Walking faster can look like recovery", `${number(looked.length)} patients look clearly better if you ignore how fast they walk. Compared at the same pace, ${number(dropped)} of them (${share(dropped, looked.length)}) no longer do.`],
+    ["Better doesn't always mean normal", `${share(after, patients)} of patients were in the normal range at their last visit, up from ${share(before, patients)}. But ${number(better - reached)} of the ${number(better)} who clearly got better still weren't.`],
+    ["One lab's normal isn't another's", `The normal range should flag 5% of healthy steps. In a second lab it flagged ${share(second[3], 1)}, so it needs checking before anyone uses it somewhere new.`],
+  ]);
 }
 
 // ---- the sentence and the table
@@ -204,6 +219,32 @@ function updateBars() {
         ...parts.map(([kind, label], i) => el("div", { class: kind, style: `flex:${counts[i]} 0 0`, onpointermove: e => showTip(e, label, `${number(counts[i])} of ${number(patients)} patients`), onpointerleave: hideTip },
           counts[i] / patients >= .07 ? share(counts[i], patients) : ""))));
   }));
+}
+
+// ---- better or normal
+function drawNormal() {
+  const row = key => D.normal.find(r => r[0] === key), [, patients, before, after, better, reached] = row("all");
+  $("normal-words").textContent = `At their last visit, ${share(after, patients)} of patients walked the way healthy people do at the same pace, up from ${share(before, patients)} at the first. `
+    + `Of the ${number(better)} who are clearly better, ${number(reached)} are now in the normal range. The other ${number(better - reached)} have improved but aren't there yet.`;
+  const W = Math.max(300, Math.round($("normal-chart").clientWidth)), small = W < 560, left = small ? 62 : 110, right = small ? 14 : 30, gap = 40, H = 5 * gap + 34;
+  const x = v => left + v * (W - left - right), parts = [];
+  for (const v of [0, .25, .5, .75, 1]) parts.push(el("line", { class: "grid", x1: x(v), x2: x(v), y1: 6, y2: H - 28 }), text(x(v), H - 8, `${v * 100}%`, { "text-anchor": "middle" }));
+  [["all", "Everyone"], ["hip", "Hip"], ["knee", "Knee"], ["ankle", "Ankle"], ["heel", "Heel"]].forEach(([key, label], i) => {
+    const [, all, first, last] = row(key), y = 26 + i * gap, tell = { onpointerleave: hideTip,
+      onpointermove: e => showTip(e, label === "Everyone" ? "All patients" : `${label} injuries`, `First visit: ${number(first)} of ${number(all)} in the normal range`, `Last visit: ${number(last)} of ${number(all)}`) };
+    parts.push(el("g", tell, el("rect", { class: "catch", x: 0, y: y - gap / 2, width: W, height: gap }), text(left - 12, y + 5, label, { "text-anchor": "end", class: "strong" }),
+      el("line", { class: "between", x1: x(first / all), x2: x(last / all), y1: y, y2: y }), el("circle", { class: "from", cx: x(first / all), cy: y, r: 6 }), el("circle", { class: "to", cx: x(last / all), cy: y, r: 7 }),
+      text(x(first / all) - 12, y + 5, share(first, all), { "text-anchor": "end" }), text(x(last / all) + 12, y + 5, share(last, all), { class: "strong" })));
+  });
+  $("normal-chart").replaceChildren(draw(W, H, "Share of patients inside the normal range at the first and last visit, by injury", ...parts));
+
+  const bars = (rows, most, show) => rows.map(([label, value]) => el("div", { class: "alarm wide" }, el("span", {}, label), el("div", {}, el("i", { style: `width:${80 * value / most}%` }), show(value))));
+  const known = D.whatMatters, at = Object.fromEntries(known), labels = ["Nothing", "Walking pace", "and shoes", "and sex", "and age"];
+  $("what-matters").replaceChildren(...bars(known.map(([, miss], i) => [labels[i], miss]), known[0][1], v => `${v.toFixed(1)}%`));          // each row also knows everything above it
+  $("matters-words").textContent = `Pace matters by far the most. Once pace, shoes and sex are known, age ${at.Sex - at.Age < .05 ? "adds almost nothing" : "still helps a little"}. That matters because the healthy people are younger than the patients.`;
+  const [, same, second] = D.healthyCheck;
+  $("other-lab").replaceChildren(...bars([["Same lab, barefoot", same[3]], ["Second lab, barefoot", second[3]]], .25, v => `${Math.round(100 * v)}%`));
+  $("lab-words").textContent = `No. ${number(second[1])} healthy people from a second lab were tried against it, and 1 in ${Math.round(1 / second[3])} of their steps was wrongly called not normal. A normal range needs checking before it's used somewhere new.`;
 }
 
 // ---- machine learning
@@ -243,6 +284,27 @@ $("previous").addEventListener("click", () => move(-1));
 $("next").addEventListener("click", () => move(1));
 $("as-table").addEventListener("toggle", () => updateTable(shown()));
 document.querySelector("[name=compare][value='2']").checked = true;
-drawScatter(); update(); updateBars(); drawModels();
+walkingResults(); updateBars(); drawModels();
+
+// ---- two parts, one page. The camera part's data is loaded the first time someone opens it.
+const drawWalking = () => { drawScatter(); update(); drawNormal(); };
+function loadCamera() {
+  if (window.CAMERA) return drawCamera();
+  const data = el("script", { src: "camera-data.js" });
+  data.addEventListener("load", drawCamera);
+  data.addEventListener("error", () => { $("camera-result").textContent = "The recordings didn't load. Reload the page to try again."; });
+  document.body.append(data);
+}
+function open() {
+  const camera = location.hash === "#camera";
+  $("walking").hidden = camera; $("camera").hidden = !camera;
+  for (const link of document.querySelectorAll("nav a")) link.hash === (camera ? "#camera" : "#walking") ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
+  hideTip();
+  if (camera) return loadCamera();
+  document.title = document.querySelector("#walking h1").textContent;
+  drawWalking();
+}
+addEventListener("hashchange", () => { open(); if (["#walking", "#camera"].includes(location.hash)) scrollTo(0, 0); });
+addEventListener("DOMContentLoaded", open);
 let width = innerWidth;
-addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; drawScatter(); update(); } });
+addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; open(); } });

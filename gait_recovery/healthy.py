@@ -10,13 +10,14 @@ with healthy people walking at the same pace.
 from dataclasses import dataclass
 
 import numpy as np
+import pandas as pd
 
 COMPARED = slice(5, 96)          # the first and last points are mostly noise
 SPREAD_FROM_MISS = 1.2533        # average miss to standard deviation, for a normal distribution
 FOLDS = 5
 
 
-def _pace(ms: np.ndarray, limits) -> np.ndarray:
+def scaled_pace(ms: np.ndarray, limits) -> np.ndarray:
     return (np.clip(ms, *limits) - 700) / 100
 
 
@@ -29,7 +30,7 @@ class HealthySteps:
     @classmethod
     def learn(cls, curves, ms, barefoot, limits=None) -> "HealthySteps":
         limits = limits or tuple(float(x) for x in np.percentile(ms, [1, 99]))
-        inputs = cls._inputs(_pace(ms, limits), barefoot)
+        inputs = cls._inputs(scaled_pace(ms, limits), barefoot)
         average = np.linalg.lstsq(inputs, curves, rcond=None)[0]
         miss = np.abs(curves - inputs @ average)
         spread = np.linalg.lstsq(inputs[:, :2], miss, rcond=None)[0] * SPREAD_FROM_MISS
@@ -40,7 +41,7 @@ class HealthySteps:
         return np.stack([np.ones_like(pace), pace, pace**2, np.asarray(barefoot, dtype=float)], axis=1)
 
     def expected(self, ms, barefoot):
-        inputs = self._inputs(_pace(np.asarray(ms, dtype=float), self.limits), barefoot)
+        inputs = self._inputs(scaled_pace(np.asarray(ms, dtype=float), self.limits), barefoot)
         return inputs @ self.average, np.maximum(inputs[:, :2] @ self.spread, 0.01)
 
     def distance(self, curves, ms, barefoot) -> np.ndarray:
@@ -52,7 +53,8 @@ class HealthySteps:
 def score(recordings):
     """
     Four measures for every visit. In all of them, lower is better. Also returns the
-    healthy model, and the simpler comparison (average and spread) that ignores pace.
+    healthy model, the simpler comparison (average and spread) that ignores pace, and
+    each healthy leg's distance, which normal.py turns into a normal range.
     """
     visits, left, right = recordings.visits, recordings.left, recordings.right
     left_ms, right_ms = visits.left_ms.to_numpy(), visits.right_ms.to_numpy()
@@ -79,11 +81,15 @@ def score(recordings):
 
     # Healthy people are scored by a model that never saw them, or they would look too good.
     fold = visits.person_id.to_numpy() % FOLDS
-    pattern = scores["pattern"].to_numpy().copy()
+    on_left, on_right = np.empty(len(visits)), np.empty(len(visits))
     for number in range(FOLDS):
         unseen = healthy[fold[healthy] == number]
         others = HealthySteps.learn(*both(healthy[fold[healthy] != number]), limits=model.limits)
-        pattern[unseen] = (others.distance(left[unseen], left_ms[unseen], barefoot[unseen])
-                           + others.distance(right[unseen], right_ms[unseen], barefoot[unseen])) / 2
+        on_left[unseen] = others.distance(left[unseen], left_ms[unseen], barefoot[unseen])
+        on_right[unseen] = others.distance(right[unseen], right_ms[unseen], barefoot[unseen])
+    pattern = scores["pattern"].to_numpy().copy()
+    pattern[healthy] = (on_left[healthy] + on_right[healthy]) / 2
     scores["pattern"] = pattern
-    return scores, model, usual
+    legs = pd.concat([visits.iloc[healthy][["visit_id", "person_id", "pace", "shoes"]].assign(leg=leg, ms=ms[healthy], distance=distance[healthy])
+                      for leg, ms, distance in (("left", left_ms, on_left), ("right", right_ms, on_right))], ignore_index=True)
+    return scores, model, usual, legs

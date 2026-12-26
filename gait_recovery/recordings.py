@@ -1,6 +1,7 @@
 """
-Reads the GaitRec files into two tables: one row per person's visit, and the
-average force curve of each leg for that visit.
+Reads force plate files into two tables: one row per person's visit, and the
+average force curve of each leg for that visit. GaitRec and the Gutenberg Gait
+Database use the same format on purpose, so both are read here.
 
 The scaled files ("PRO") hold each step as 101 points, in multiples of body
 weight. Scaling removes how long the step took, so that comes from the original
@@ -53,7 +54,7 @@ def _coded(column: pd.Series, codes: dict, allow_missing: bool = False) -> pd.Se
 
 def read_visits(path: Path) -> pd.DataFrame:
     raw = pd.read_csv(path)
-    needed = {"SUBJECT_ID", "SESSION_ID", "CLASS_LABEL", "AFFECTED_SIDE", "SHOD_CONDITION", "ORTHOPEDIC_INSOLE", "SPEED", "READMISSION", "SESSION_DATE"}
+    needed = {"SUBJECT_ID", "SESSION_ID", "CLASS_LABEL", "AFFECTED_SIDE", "SHOD_CONDITION", "ORTHOPEDIC_INSOLE", "SPEED", "READMISSION", "SESSION_DATE", "AGE", "SEX"}
     if missing := needed - set(raw.columns):
         raise DataProblem(f"{path.name} is missing columns: {sorted(missing)}")
     if raw.SESSION_ID.duplicated().any():
@@ -61,21 +62,28 @@ def read_visits(path: Path) -> pd.DataFrame:
     visits = pd.DataFrame({
         "visit_id": raw.SESSION_ID,
         "person_id": raw.SUBJECT_ID,
-        "visit_date": pd.to_datetime(raw.SESSION_DATE, format="%d.%m.%Y"),
+        "visit_date": pd.to_datetime(raw.SESSION_DATE.str[:10], format="%d.%m.%Y"),
         "injury": _coded(raw.CLASS_LABEL, INJURY),
         "injured_side": _coded(raw.AFFECTED_SIDE, SIDE, allow_missing=True),
         "shoes": _coded(raw.SHOD_CONDITION, SHOES),
         "insole": _coded(raw.ORTHOPEDIC_INSOLE, INSOLE, allow_missing=True).fillna("unknown"),
         "pace": _coded(raw.SPEED, PACE),
         "readmission": raw.READMISSION,
+        # Only to test whether age and sex change a healthy step. Not read for patients, and never saved for anyone.
+        "age": raw.AGE.where(raw.CLASS_LABEL == "HC"),
+        "sex": raw.SEX.where(raw.CLASS_LABEL == "HC"),
     })
     if (visits.injured_side.isna() & (visits.injury != "healthy")).any():
         raise DataProblem("An injured person has no injured side recorded")
     return visits
 
 
+def _read_steps(path: Path) -> pd.DataFrame:
+    return pd.read_csv(path).drop(columns="DATASET_ID", errors="ignore").set_index(STEP_KEY).astype("float32")
+
+
 def read_curves(path: Path) -> pd.DataFrame:
-    steps = pd.read_csv(path).set_index(STEP_KEY).astype("float32")
+    steps = _read_steps(path)
     if steps.shape[1] != POINTS:
         raise DataProblem(f"{path.name} has {steps.shape[1]} points a step, not {POINTS}")
     if steps.index.duplicated().any():
@@ -90,7 +98,7 @@ def read_curves(path: Path) -> pd.DataFrame:
 
 def read_contact_ms(path: Path) -> pd.Series:
     """How long the foot was on the ground in each step, in milliseconds."""
-    steps = pd.read_csv(path).set_index(STEP_KEY).astype("float32")
+    steps = _read_steps(path)
     present = ~np.isnan(steps.to_numpy())
     readings = present.sum(axis=1)
     last = present.shape[1] - present[:, ::-1].argmax(axis=1)

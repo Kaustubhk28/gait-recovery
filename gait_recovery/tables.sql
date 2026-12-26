@@ -80,3 +80,69 @@ create table if not exists gait.model_result (
     slow_low    double precision not null,
     slow_high   double precision not null
 );
+
+-- How far from healthy a visit can be and still count as normal at that pace: see gait_recovery/normal.py.
+create table if not exists gait.normal_limit (
+    visit_id  integer primary key references gait.visit,
+    value     double precision not null check (value > 0)
+);
+
+-- Healthy people from both labs, tried against the normal range. Visit numbers start again in the second lab.
+create table if not exists gait.healthy_check (
+    lab        text not null check (lab in ('first', 'second')),
+    visit_id   integer not null,
+    person_id  integer not null,
+    leg        text not null check (leg in ('left', 'right')),
+    barefoot   boolean not null,
+    own_pace   boolean not null,
+    outside    boolean not null,
+    primary key (lab, visit_id, leg)
+);
+
+-- How far off a predicted healthy step is, knowing one more thing about the person each time.
+create table if not exists gait.what_matters (
+    position  smallint primary key,
+    known     text not null unique,
+    miss      double precision not null check (miss > 0)      -- % of body weight
+);
+
+-- Movement tests filmed by a depth camera: see gait_recovery/camera.py.
+create schema if not exists camera;
+
+create table if not exists camera.recording (
+    recording_id  integer primary key,
+    person_id     smallint not null,
+    movement      text not null check (movement in ('squat', 'hurdle step', 'lunge')),
+    leg           text not null check (leg in ('left', 'right', 'both')),
+    repeat        smallint not null,
+    view          text not null check (view in ('front', 'side')),
+    frames        integer not null,
+    seen          real not null check (seen between 0 and 1),
+    used          boolean not null,
+    expert_score  smallint not null check (expert_score between 0 and 3),
+    unique (person_id, movement, leg, repeat, view)
+);
+
+create table if not exists camera.angle (
+    recording_id  integer not null references camera.recording,
+    measure       text not null check (measure in ('reach', 'lean')),
+    degrees       double precision not null check (degrees between 0 and 180),
+    primary key (recording_id, measure)
+);
+
+-- The body in motion, for the dashboard to draw: moments x 17 points x 3, in units of 5 mm.
+create table if not exists camera.motion (
+    recording_id  integer primary key references camera.recording,
+    points        smallint[] not null
+);
+
+create table if not exists camera.data_check (like gait.data_check including all);
+
+create table if not exists camera.expert_model (
+    movement        text primary key,
+    recordings      integer not null,
+    experts_agree   double precision not null,
+    model_agrees    double precision not null,
+    model_right     double precision not null check (model_right between 0 and 1),
+    most_common     double precision not null check (most_common between 0 and 1)
+);

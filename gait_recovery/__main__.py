@@ -1,8 +1,8 @@
 """
-python -m gait_recovery download   get the recordings (about 780 MB, once)
+python -m gait_recovery download   get the recordings (about 1.9 GB, once)
 python -m gait_recovery load       check and score them, test the models, and save it all to Postgres
-python -m gait_recovery decide     run dbt: who is clearly better, with its tests
-python -m gait_recovery export     write the dashboard's data file from Postgres
+python -m gait_recovery decide     run dbt: who is clearly better, and what is normal, with its tests
+python -m gait_recovery export     write the dashboard's data files from Postgres
 python -m gait_recovery all        all four
 """
 import os
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import classifier, dashboard, database, download, healthy, recordings, transform
+from . import camera, classifier, dashboard, database, download, healthy, normal, recordings, transform
 
 ROOT = Path(__file__).parent.parent
 
@@ -34,20 +34,22 @@ def main(arguments) -> int:
         if step in ("load", "all"):
             started = time.monotonic()
             found = recordings.read(folder)
-            scores, model, usual = healthy.score(found)
+            scores, model, usual, legs = healthy.score(found)
             results = classifier.compare(found)
-            database.save(connection, found, scores, model, usual, results)
-            print(f"Saved {len(found.visits):,} visits by {found.visits.person_id.nunique():,} people "
+            usual_range = normal.work_out(found, scores, model, legs, recordings.read(folder / "second_lab"))
+            filmed = camera.read(folder / "camera")
+            database.save(connection, found, scores, model, usual, results, usual_range, filmed)
+            print(f"Saved {len(found.visits):,} visits by {found.visits.person_id.nunique():,} people, and {len(filmed.recordings):,} camera recordings, "
                   f"in {time.monotonic() - started:.0f} seconds")
-            for check in found.checks:
+            for check in found.checks + filmed.checks:
                 print(f"  {check.found:>5,}  {check.name}")
             for r in results:
                 print(f"  Model, {r.model}: finds {r.found:.0%} of patients, calls {r.alarm_slow:.0%} of healthy slow walkers injured")
         if step in ("decide", "all"):
             transform.build(os.environ["DATABASE_URL"])
         if step in ("export", "all"):
-            target = Path(os.environ.get("DASHBOARD_DATA", ROOT / "dashboard" / "data.js"))
-            print(f"Wrote {target.name}, {dashboard.write(connection, target) / 1e6:.1f} MB")
+            for name, size in dashboard.write(connection, Path(os.environ.get("DASHBOARD_FOLDER", ROOT / "dashboard"))):
+                print(f"Wrote {name}, {size / 1e6:.1f} MB")
     return 0
 
 

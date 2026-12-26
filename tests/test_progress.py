@@ -6,7 +6,8 @@ import numpy as np
 import psycopg
 import pytest
 
-from gait_recovery import classifier, dashboard, database as store, transform
+from conftest import save
+from gait_recovery import classifier, dashboard, transform
 from made_up import BETTER, FASTER, STEADY, WORSE
 
 
@@ -56,7 +57,7 @@ def test_pace_effect_adds_up(database):
 
 def test_running_twice_changes_nothing(database, example):
     before = database.execute("select * from gait_results.progress order by person_id, measure").fetchall()
-    store.save(database, example["found"], example["scores"], example["model"], example["usual"], example["results"])
+    save(database, example)
     transform.build(os.environ["TEST_DATABASE_URL"])
     assert database.execute("select * from gait_results.progress order by person_id, measure").fetchall() == before
 
@@ -64,7 +65,7 @@ def test_running_twice_changes_nothing(database, example):
 def test_a_failed_load_keeps_the_last_good_one(database, example):
     before = database.execute("select count(*), sum(value) from gait.score").fetchone()
     with pytest.raises(psycopg.errors.CheckViolation):
-        store.save(database, example["found"], example["scores"].assign(pattern=-1.0), example["model"], example["usual"], example["results"])
+        save(database, example, scores=example["scores"].assign(pattern=-1.0))
     assert database.execute("select count(*), sum(value) from gait.score").fetchone() == before
 
 
@@ -74,7 +75,7 @@ def test_stops_when_dbt_finds_a_problem(database, example):
         with pytest.raises(transform.TransformFailed, match="every_fair_visit_has_every_score"):
             transform.build(os.environ["TEST_DATABASE_URL"])
     finally:
-        store.save(database, example["found"], example["scores"], example["model"], example["usual"], example["results"])
+        save(database, example)
         transform.build(os.environ["TEST_DATABASE_URL"])
 
 
@@ -87,17 +88,17 @@ def test_password_is_never_shown(database, capfd):
 
 
 def test_dashboard_file_has_results_but_no_personal_details(database, tmp_path):
-    dashboard.write(database, tmp_path / "data.js")
+    dashboard.write(database, tmp_path)
     text = (tmp_path / "data.js").read_text()
     assert text.startswith("window.GAIT = ") and text.endswith(";\n")
     data = json.loads(text[len("window.GAIT = "):-2])
     assert len(data["patients"]) == 60 and len(data["healthyStep"]) == 51
     assert [row[0] for row in data["models"]] == list(classifier.MODELS)
     patient = data["patients"][0]
-    assert set(patient) == {"id", "injury", "side", "barefoot", "days", "scores", "verdicts", "first", "last"}
+    assert set(patient) == {"id", "injury", "side", "barefoot", "days", "scores", "verdicts", "normal", "first", "last"}
     assert patient["days"] == [0, 7, 14, 21, 28, 35]
     assert len(patient["scores"]) == 6 and all(len(row) == 4 for row in patient["scores"])
-    assert "2015-" not in text and "body_mass" not in text
+    assert not any(word in text for word in ('2015-', 'body_mass', '"age"', '"sex"'))
 
 
 def test_dashboard_puts_the_injured_leg_first(database, example):

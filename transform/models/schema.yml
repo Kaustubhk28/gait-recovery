@@ -9,6 +9,18 @@ sources:
         description: One row per visit, with shoes, insole and how long each foot was on the ground.
       - name: score
         description: Four measures for every visit. In all of them, lower is better.
+      - name: normal_limit
+        description: How far from healthy each visit can be and still count as normal at that pace.
+      - name: healthy_check
+        description: Healthy people from two labs, and whether each leg falls outside the normal range.
+  - name: camera
+    schema: camera
+    description: Movement tests filmed by a depth camera, as angles.
+    tables:
+      - name: recording
+        description: One row per recording, with the person, movement, camera and expert score.
+      - name: angle
+        description: How far the person moved (reach) and how much they leaned (lean), in degrees.
 
 models:
   - name: fair_visit
@@ -51,3 +63,30 @@ models:
     description: Verdicts counted by injury and measure.
   - name: pace_effect
     description: The headline. How many patients stop looking better once pace is matched.
+  - name: normal_progress
+    description: Whether each patient was inside the normal range at the first visit and at the last.
+    columns:
+      - name: person_id
+        data_tests:
+          - unique
+          - relationships:
+              arguments: {to: "ref('progress')", field: person_id}
+      - name: first_normal
+        data_tests: [not_null]
+      - name: last_normal
+        data_tests: [not_null]
+  - name: normal_summary
+    description: Patients inside the normal range, by injury, next to how many are clearly better.
+  - name: normal_check
+    description: The share of healthy steps that fall outside the normal range, in the lab it came from and in another.
+  - name: person_angle
+    description: Each person's average angle in every movement test, for each camera.
+  - name: normal_angle
+    description: The normal range of every angle, and how big a change has to be to be real.
+    columns:
+      - name: people
+        data_tests: [not_null]
+      - name: real_change
+        data_tests: [not_null]
+  - name: camera_position
+    description: How far apart the front and side cameras are on the same movement.
