@@ -1,7 +1,5 @@
 FROM python:3.13-slim
 WORKDIR /app
-# bsdtar reads the camera recordings, which come as a RAR file
-RUN apt-get update && apt-get install -y --no-install-recommends libarchive-tools && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY gait_recovery/ gait_recovery/
