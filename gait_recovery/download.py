@@ -34,9 +34,6 @@ SOURCES = (
     Source("second_lab/GRF_F_V_PRO_right.csv", 26576493, 15_781_268, "0af2662357ef35560844cff082ba7984"),
     Source("second_lab/GRF_F_V_RAW_left.csv", 26576483, 24_900_799, "74f1a86af76b5ea12fe2e3113ea3d248"),
     Source("second_lab/GRF_F_V_RAW_right.csv", 26576491, 24_873_534, "d3ee422a169996df30051a8cd5d9dfb2"),
-    # Movement tests filmed by two Azure Kinect cameras, in Beijing: body points and expert scores, no video
-    Source("camera/skeletons.rar", 32895113, 994_977_754, "cc6c1f364ad640ae2e6311362a3fa894"),
-    Source("camera/expert_scores.json", 32894366, 123_663, "7c20bae2321865f93826b13cc4c6062b"),
 )
 
 

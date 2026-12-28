@@ -1,5 +1,5 @@
 """
-Writes the dashboard's two data files, one for each part of the page. Visits are given as days since the first one:
+Writes the dashboard's data file. Visits are given as days since the first one:
 the page doesn't need real dates, so they never leave the database.
 """
 import json
@@ -64,43 +64,7 @@ def collect(connection) -> dict:
     }
 
 
-def collect_camera(connection) -> dict:
-    """For every person and test, the repeat closest to their average is the one the page draws."""
-    ask = lambda sql, values=None: connection.execute(sql, values).fetchall()
-    tenths = lambda degrees: [None if x is None else round(x, 1) for x in degrees]          # front camera, side camera
-    people = [{"id": person, "movement": movement, "leg": leg, "reach": tenths(reach), "lean": tenths(lean), "motion": motion}
-              for person, movement, leg, reach, lean, motion in ask("""
-        with side as (select * from gait_results.person_angle where view = 'side')
-        select distinct on (a.movement, a.person_id, a.leg) a.person_id, a.movement, a.leg,
-               array[a.degrees, s.degrees], array[l.degrees, t.degrees], m.points
-        from gait_results.person_angle a
-        join gait_results.person_angle l on (l.person_id, l.movement, l.leg, l.view, l.measure) = (a.person_id, a.movement, a.leg, 'front', 'lean')
-        left join side s on (s.person_id, s.movement, s.leg, s.measure) = (a.person_id, a.movement, a.leg, 'reach')
-        left join side t on (t.person_id, t.movement, t.leg, t.measure) = (a.person_id, a.movement, a.leg, 'lean')
-        join camera.recording r on (r.person_id, r.movement, r.leg, r.view) = (a.person_id, a.movement, a.leg, 'front') and r.used
-        join camera.angle g on g.recording_id = r.recording_id and g.measure = 'reach'
-        join camera.motion m on m.recording_id = r.recording_id
-        where a.view = 'front' and a.measure = 'reach'
-        order by a.movement, a.person_id, a.leg, abs(g.degrees - a.degrees), r.repeat""")]
-    return {
-        "range": [[*row[:3], *(round(x, 1) for x in row[3:])] for row in ask("""
-            select movement, measure, people, low, middle, high, real_change from gait_results.normal_angle where view = 'front' order by movement, measure""")],
-        "views": [[*row[:4], *(round(x, 1) for x in row[4:])] for row in ask("""
-            select movement, measure, pairs, too_far, typical_gap, average_gap from gait_results.camera_position order by movement, measure""")],
-        "experts": [[movement, score, [round(x, 1) for x in degrees]] for movement, score, degrees in ask("""
-            select r.movement, r.expert_score, array_agg(a.degrees order by a.degrees) from camera.recording r join camera.angle a using (recording_id)
-            where r.view = 'front' and a.measure = 'reach' group by r.movement, r.expert_score order by 1, 2""")],
-        "model": [[*row[:2], *(round(x, 2) for x in row[2:])] for row in ask("""
-            select movement, recordings, experts_agree, model_agrees, model_right, most_common from camera.expert_model order by movement""")],
-        "checks": [list(row) for row in ask("select name, found from camera.data_check order by position")],
-        "people": people,
-    }
-
-
-def write(connection, folder: Path) -> list:
-    written = []
-    for name, variable, data in (("data.js", "GAIT", collect(connection)), ("camera-data.js", "CAMERA", collect_camera(connection))):
-        text = f"window.{variable} = " + json.dumps(data, separators=(",", ":")) + ";\n"
-        (folder / name).write_text(text, encoding="utf-8", newline="\n")
-        written.append((name, len(text)))
-    return written
+def write(connection, folder: Path) -> int:
+    text = "window.GAIT = " + json.dumps(collect(connection), separators=(",", ":")) + ";\n"
+    (folder / "data.js").write_text(text, encoding="utf-8", newline="\n")
+    return len(text)

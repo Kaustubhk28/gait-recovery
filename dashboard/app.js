@@ -179,10 +179,10 @@ function move(by) {
 
 // ---- the results in short, worked out from the same numbers as the charts
 const results = (id, rows) => $(id).replaceChildren(...rows.map(([found, because]) => el("li", {}, el("h3", {}, found), el("p", {}, because))));
-function walkingResults() {
+function shortResults() {
   const [, , patients, better, , worse] = D.summary.find(r => r[0] === "all" && r[1] === "pattern"), looked = D.patients.filter(p => p.verdicts[IGNORING] === "b");
   const dropped = looked.filter(p => p.verdicts[SAME] !== "b").length, [, , before, after, , reached] = D.normal.find(r => r[0] === "all"), [, , second] = D.healthyCheck;
-  results("walking-results", [
+  results("results", [
     [`${share(better, patients)} of patients clearly got better`, `${number(better)} of ${number(patients)} improved by more than normal week-to-week variation, and ${number(worse)} got clearly worse. For the rest, the change was too small to be sure.`],
     ["Walking faster can look like recovery", `${number(looked.length)} patients look clearly better if you ignore how fast they walk. Compared at the same pace, ${number(dropped)} of them (${share(dropped, looked.length)}) no longer do.`],
     ["Better doesn't always mean normal", `${share(after, patients)} of patients were in the normal range at their last visit, up from ${share(before, patients)}. But ${number(better - reached)} of the ${number(better)} who clearly got better still weren't.`],
@@ -284,27 +284,9 @@ $("previous").addEventListener("click", () => move(-1));
 $("next").addEventListener("click", () => move(1));
 $("as-table").addEventListener("toggle", () => updateTable(shown()));
 document.querySelector("[name=compare][value='2']").checked = true;
-walkingResults(); updateBars(); drawModels();
+shortResults(); updateBars(); drawModels();
 
-// ---- two parts, one page. The camera part's data is loaded the first time someone opens it.
-const drawWalking = () => { drawScatter(); update(); drawNormal(); };
-function loadCamera() {
-  if (window.CAMERA) return drawCamera();
-  const data = el("script", { src: "camera-data.js" });
-  data.addEventListener("load", drawCamera);
-  data.addEventListener("error", () => { $("camera-result").textContent = "The recordings didn't load. Reload the page to try again."; });
-  document.body.append(data);
-}
-function open() {
-  const camera = location.hash === "#camera";
-  $("walking").hidden = camera; $("camera").hidden = !camera;
-  for (const link of document.querySelectorAll("nav a")) link.hash === (camera ? "#camera" : "#walking") ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current");
-  hideTip();
-  if (camera) return loadCamera();
-  document.title = document.querySelector("#walking h1").textContent;
-  drawWalking();
-}
-addEventListener("hashchange", () => { open(); if (["#walking", "#camera"].includes(location.hash)) scrollTo(0, 0); });
-addEventListener("DOMContentLoaded", open);
+const drawAll = () => { drawScatter(); update(); drawNormal(); };
+drawAll();
 let width = innerWidth;
-addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; open(); } });
+addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; hideTip(); drawAll(); } });

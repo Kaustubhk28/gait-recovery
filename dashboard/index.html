@@ -9,12 +9,6 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav aria-label="Two ways to measure movement">
-  <a href="#walking"><strong>Walking</strong> on force plates</a>
-  <a href="#camera"><strong>Movement tests</strong> on camera</a>
-</nav>
-
-<div id="walking">
 <header>
   <h1>Is this patient really getting better?</h1>
   <p class="lead">A force plate measures how hard each foot presses on the ground. This page compares the first and last visits of
@@ -26,7 +20,7 @@
 
   <section class="short" aria-labelledby="short">
     <h2 id="short">The results in short</h2>
-    <ul id="walking-results"></ul>
+    <ul id="results"></ul>
   </section>
 
   <section aria-labelledby="finding">
@@ -115,6 +109,7 @@
     </ol>
     <h3>What this can't tell you</h3>
     <ul>
+      <li>It uses only how hard the foot pushes straight down. A full walking analysis also needs the push forward, backward and sideways.</li>
       <li>It says whether walking changed, not why. The recordings don't include treatment or how patients felt.</li>
       <li>Patients do recover a little in a week, so the limits are strict. Some real improvements will be marked as no clear change.</li>
       <li>The healthy group is small and younger than the patients (half are 32 or under, against 43). Age made almost no difference among healthy people here, but hardly any of them are over 60.</li>
@@ -131,94 +126,8 @@
     Second lab: <a href="https://doi.org/10.6084/m9.figshare.c.5311538">Gutenberg Gait Database</a> by Horst and others, described in <a href="https://doi.org/10.1038/s41597-021-01014-6">Scientific Data, 2021</a>.
     Both are public domain (CC0) and carry no names. This page also leaves out every person's dates, age, weight and sex.</p>
 </footer>
-</div>
-
-<div id="camera" hidden>
-<header>
-  <h1>How close to normal is this squat?</h1>
-  <p class="lead">One depth camera can follow 32 points on the body, with no markers and no suit. Here, 45 healthy people do three movement tests in front of a Microsoft Azure Kinect. They show what normal looks like, and how far the camera can be trusted.</p>
-</header>
-
-<main>
-  <section class="short" aria-labelledby="camera-short">
-    <h2 id="camera-short">The results in short</h2>
-    <ul id="camera-results"></ul>
-  </section>
-
-  <section aria-label="One person against everyone">
-    <div class="controls">
-      <fieldset class="switch" id="movement">
-        <legend>Movement test</legend>
-        <label><input type="radio" name="movement" value="squat" checked><span>Deep squat</span></label>
-        <label><input type="radio" name="movement" value="hurdle step"><span>Hurdle step</span></label>
-        <label><input type="radio" name="movement" value="lunge"><span>Lunge</span></label>
-      </fieldset>
-      <label id="which-leg">Leg <select id="leg"><option value="left">Left</option><option value="right">Right</option></select></label>
-    </div>
-    <p class="result short" id="camera-result" aria-live="polite"></p>
-
-    <div class="pair film">
-      <figure>
-        <figcaption><h3 id="person"></h3>
-          <div class="step-through"><button type="button" id="person-before">Previous</button><button type="button" id="person-after">Next</button></div></figcaption>
-        <div id="body"></div>
-        <div class="player">
-          <button type="button" id="play">Pause</button>
-          <input type="range" id="moment" min="0" step="1" aria-label="Moment in the movement">
-          <button type="button" id="turn">See from the side</button>
-        </div>
-      </figure>
-      <figure id="against">
-        <figcaption><h3></h3></figcaption>
-        <ul class="legend"><li class="person">This person</li><li class="same">Everyone else</li><li class="band">Normal range, the middle 90%</li></ul>
-        <div id="ranges"></div>
-        <details id="people-table"><summary>See everyone as a table</summary><div class="scroll"></div></details>
-      </figure>
-    </div>
-  </section>
-
-  <section class="pair" aria-label="How far the camera can be trusted">
-    <figure>
-      <h2 id="experts-title"></h2>
-      <p id="experts-words"></p>
-      <div class="chart" id="experts"></div>
-      <p class="note" id="model-words"></p>
-    </figure>
-    <figure>
-      <h2>Move the camera and the answer changes</h2>
-      <p id="views-words"></p>
-      <div class="chart" id="views"></div>
-    </figure>
-  </section>
-
-  <section class="words" aria-labelledby="camera-how">
-    <h2 id="camera-how">How it works</h2>
-    <ol>
-      <li><strong>Turn body points into angles.</strong> The camera gives the position of each joint 30 times a second. The program measures how far the person moved and how much their back leaned at the deepest or highest point.</li>
-      <li><strong>Find the normal range.</strong> Each person's tries are averaged. Normal is the middle 90% of the 45 people.</li>
-      <li><strong>Find out what a real change is.</strong> People did each test three times in a row. A change is real only if it is bigger than 95 in 100 of the differences between two such tries.</li>
-    </ol>
-    <p class="note" id="camera-checks"></p>
-    <h3>What this can't tell you</h3>
-    <ul>
-      <li>These are healthy volunteers, mostly in their twenties, and only 45 of them. A range for patients or older people would need many more.</li>
-      <li>All tries were on the same day. From one day to the next, angles would probably vary more, so a real change may need to be bigger still.</li>
-      <li>Both cameras can be wrong. Without a motion capture lab in the same recordings, this shows that they disagree, not which one is right.</li>
-      <li>The same people also did floor exercises and a shoulder test. Those are left out, because the camera often lost the person or couldn't see their hands.</li>
-      <li>Microsoft stopped making the Azure Kinect in 2023. Another camera would need its own check.</li>
-      <li>This isn't medical advice.</li>
-    </ul>
-  </section>
-</main>
-
-<footer>
-  <p>Recordings: <a href="https://doi.org/10.25452/figshare.plus.c.5774969">functional movement screen dataset</a> by Xing and others, public domain (CC0), described in <a href="https://doi.org/10.1038/s41597-022-01188-7">Scientific Data, 2022</a>.
-    This page uses only body points, never video, and leaves out age, weight and sex.</p>
-</footer>
-</div>
 <div id="tip" role="status" hidden></div>
 <script src="data.js"></script>
 <script src="app.js"></script>
-<script src="camera.js"></script>
 </body>
 </html>
